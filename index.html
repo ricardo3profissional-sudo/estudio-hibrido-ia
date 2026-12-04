@@ -3,81 +3,115 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Estúdio Híbrido IA — Gerador de Vídeos</title>
+  <title>Estúdio Híbrido IA — 9:16</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>Estúdio Híbrido IA</h1>
-      <p>Motion Graphics + Cenas Realistas (Vercel + Colab)</p>
+      <p class="subtitle">Roteiros com Gemini + Motion no Navegador + Cenas 9:16</p>
     </div>
     <div class="api-box">
-      <input type="password" id="userApiKey" placeholder="Sua chave Gemini (opcional)" />
-      <button id="saveKeyBtn" class="btn-secondary">Salvar Chave</button>
+      <label for="apiKeyInput">Chave Gemini (opcional se já está na Vercel)</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza..." />
     </div>
   </header>
 
-  <main class="container">
-    <!-- Painel de Criação -->
-    <section class="card">
-      <h2>1. Ideia, Produto ou Modelagem</h2>
+  <main class="grid-principal">
+    <!-- Coluna 1: Ideia e Narração -->
+    <section class="painel">
+      <h2>1. Ideia, Voz e Roteiro</h2>
 
-      <label for="modoGeracao">Estilo do Vídeo</label>
-      <select id="modoGeracao">
-        <option value="HIBRIDO">Híbrido (Motion + Cenas Realistas)</option>
-        <option value="MOTION">100% Motion Dark / Didático (Rápido no Navegador)</option>
-        <option value="PRODUTO">Venda de Produto (Mercado Livre / Shopee)</option>
+      <label for="estiloSelect">Estilo do Vídeo</label>
+      <select id="estiloSelect">
+        <option value="HIBRIDO" selected>Híbrido (Motion + Cenas Realistas)</option>
+        <option value="MOTION">Apenas Motion (Texto, Ícones e Animação)</option>
+        <option value="CINEMA">Cinema / História Sombria</option>
       </select>
 
-      <label for="linkProduto">Link do Produto ou Vídeo de Referência (opcional)</label>
-      <input type="url" id="linkProduto" placeholder="https://produto.mercadolivre.com.br/..." />
+      <label for="linkInput">Link de Referência (opcional)</label>
+      <input type="url" id="linkInput" placeholder="https://..." />
 
-      <label for="promptPrincipal">Prompt, Descrição do Produto ou Roteiro Base</label>
-      <textarea id="promptPrincipal" rows="4" placeholder="Ex: Crie um vídeo curto explicando o que é ROAS com exemplo prático e chamada para ação no final..."></textarea>
+      <label for="promptInput">Prompt ou Roteiro Base</label>
+      <textarea id="promptInput" rows="5" placeholder="Ex: História sombria da Chapeuzinho Vermelho na floresta..."></textarea>
 
-      <div class="row">
+      <div class="linha-dupla">
         <div>
-          <label for="qtdCenas">Quantidade de Cenas</label>
-          <select id="qtdCenas">
-            <option value="4">4 cenas (~20-30s)</option>
+          <label for="qtdCenasSelect">Quantidade de Cenas</label>
+          <select id="qtdCenasSelect">
+            <option value="4">4 cenas</option>
             <option value="6" selected>6 cenas (~35-45s)</option>
-            <option value="8">8 cenas (~50-60s)</option>
+            <option value="7">7 cenas</option>
+            <option value="8">8 cenas</option>
           </select>
         </div>
         <div>
-          <label for="vozVelocidade">Ritmo da Narração</label>
-          <select id="vozVelocidade">
-            <option value="1.0">Normal (1.0x)</option>
-            <option value="1.15" selected>Dinâmico Reels/TikTok (1.15x)</option>
-            <option value="1.25">Rápido (1.25x)</option>
+          <label for="ritmoSelect">Ritmo</label>
+          <select id="ritmoSelect">
+            <option value="sombrio-suspense" selected>Sombrio e Suspense</option>
+            <option value="dinamico-reels">Dinâmico Reels/TikTok</option>
+            <option value="calmo-narrativo">Calmo e Narrativo</option>
           </select>
         </div>
       </div>
 
-      <button id="btnGerarRoteiro" class="btn-primary">Gerar Roteiro e Cenas</button>
-      <p id="statusMsg" class="status"></p>
+      <button id="btnGerarBtn" class="btn-primario" type="button">Gerar Roteiro e Cenas</button>
+      <p id="statusGeracao" class="status-msg"></p>
+
+      <hr class="divisor" />
+
+      <h3>Controle de Narração e Áudio</h3>
+
+      <label for="vozSelect">Voz do Navegador (pt-BR)</label>
+      <select id="vozSelect">
+        <option value="">Carregando vozes...</option>
+      </select>
+
+      <div class="linha-dupla">
+        <div>
+          <label for="velocidadeRange">Velocidade: <strong id="velocidadeValor">0.95x</strong></label>
+          <input type="range" id="velocidadeRange" min="0.70" max="1.35" step="0.05" value="0.95" />
+        </div>
+        <div>
+          <label for="tomRange">Tom: <strong id="tomValor">0.88</strong></label>
+          <input type="range" id="tomRange" min="0.65" max="1.25" step="0.02" value="0.88" />
+        </div>
+      </div>
+
+      <button id="btnTestarVozBtn" class="btn-secundario" type="button">Testar Voz Agora</button>
+
+      <label for="audioGeralInput">Áudio Geral de Narração / Trilha (.mp3, .wav, .ogg, .m4a)</label>
+      <input type="file" id="audioGeralInput" accept=".mp3,.wav,.ogg,.m4a,audio/*" />
+      <div class="linha-botoes">
+        <button id="btnLimparAudioGeral" class="btn-secundario" type="button">Remover Áudio Geral</button>
+      </div>
+      <p id="statusAudioGeral" class="status-msg"></p>
     </section>
 
-    <!-- Editor de Cenas -->
-    <section class="card">
-      <h2>2. Cenas Geradas (Edite, envie fotos ou clipes do Colab)</h2>
-      <div id="listaCenas" class="cenas-grid">
-        <p class="placeholder">Gere um roteiro ao lado para editar as cenas, enviar fotos ou encaixar clipes do Google Colab.</p>
+    <!-- Coluna 2: Cenas -->
+    <section class="painel">
+      <h2>2. Cenas Geradas</h2>
+      <div id="cenasContainer" class="cenas-lista">
+        <p class="hint">Gere um roteiro ao lado para editar as cenas, enviar imagens/vídeos ou anexar áudio por cena.</p>
       </div>
     </section>
 
-    <!-- Preview e Exportação -->
-    <section class="card preview-card">
+    <!-- Coluna 3: Prévia 9:16 -->
+    <section class="painel">
       <h2>3. Prévia Vertical (9:16) e Exportação</h2>
-      <div class="canvas-wrapper">
-        <canvas id="videoCanvas" width="720" height="1280"></canvas>
+      <div class="canvas-wrap">
+        <canvas id="previewCanvas" width="1080" height="1920"></canvas>
       </div>
-      <div class="actions">
-        <button id="btnPreview" class="btn-secondary" disabled>▶ Visualizar Prévia</button>
-        <button id="btnExportar" class="btn-primary" disabled>⬇ Renderizar e Baixar Vídeo</button>
+      <div class="linha-botoes">
+        <button id="btnPreviewBtn" class="btn-primario" type="button">Visualizar Prévia</button>
+        <button id="btnExportarBtn" class="btn-secundario" type="button">Exportar Vídeo</button>
+        <button id="btnPararBtn" class="btn-perigo" type="button" disabled>Parar</button>
       </div>
-      <p class="hint">Dica: Use Chrome ou Edge no computador para renderizar com melhor estabilidade.</p>
+      <p id="statusRender" class="status-msg"></p>
+      <p class="hint">
+        Dica para voz mais natural: gere a narração em uma ferramenta de voz externa (como ElevenLabs ou CapCut) e envie o arquivo de áudio na cena ou no áudio geral.
+      </p>
     </section>
   </main>
 
