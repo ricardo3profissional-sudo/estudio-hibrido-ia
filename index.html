@@ -1,1 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estúdio Híbrido IA — Gerador de Vídeos</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Estúdio Híbrido IA</h1>
+      <p>Motion Graphics + Cenas Realistas (Vercel + Colab)</p>
+    </div>
+    <div class="api-box">
+      <input type="password" id="userApiKey" placeholder="Sua chave Gemini (opcional)" />
+      <button id="saveKeyBtn" class="btn-secondary">Salvar Chave</button>
+    </div>
+  </header>
 
+  <main class="container">
+    <!-- Painel de Criação -->
+    <section class="card">
+      <h2>1. Ideia, Produto ou Modelagem</h2>
+
+      <label for="modoGeracao">Estilo do Vídeo</label>
+      <select id="modoGeracao">
+        <option value="HIBRIDO">Híbrido (Motion + Cenas Realistas)</option>
+        <option value="MOTION">100% Motion Dark / Didático (Rápido no Navegador)</option>
+        <option value="PRODUTO">Venda de Produto (Mercado Livre / Shopee)</option>
+      </select>
+
+      <label for="linkProduto">Link do Produto ou Vídeo de Referência (opcional)</label>
+      <input type="url" id="linkProduto" placeholder="https://produto.mercadolivre.com.br/..." />
+
+      <label for="promptPrincipal">Prompt, Descrição do Produto ou Roteiro Base</label>
+      <textarea id="promptPrincipal" rows="4" placeholder="Ex: Crie um vídeo curto explicando o que é ROAS com exemplo prático e chamada para ação no final..."></textarea>
+
+      <div class="row">
+        <div>
+          <label for="qtdCenas">Quantidade de Cenas</label>
+          <select id="qtdCenas">
+            <option value="4">4 cenas (~20-30s)</option>
+            <option value="6" selected>6 cenas (~35-45s)</option>
+            <option value="8">8 cenas (~50-60s)</option>
+          </select>
+        </div>
+        <div>
+          <label for="vozVelocidade">Ritmo da Narração</label>
+          <select id="vozVelocidade">
+            <option value="1.0">Normal (1.0x)</option>
+            <option value="1.15" selected>Dinâmico Reels/TikTok (1.15x)</option>
+            <option value="1.25">Rápido (1.25x)</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="btnGerarRoteiro" class="btn-primary">Gerar Roteiro e Cenas</button>
+      <p id="statusMsg" class="status"></p>
+    </section>
+
+    <!-- Editor de Cenas -->
+    <section class="card">
+      <h2>2. Cenas Geradas (Edite, envie fotos ou clipes do Colab)</h2>
+      <div id="listaCenas" class="cenas-grid">
+        <p class="placeholder">Gere um roteiro ao lado para editar as cenas, enviar fotos ou encaixar clipes do Google Colab.</p>
+      </div>
+    </section>
+
+    <!-- Preview e Exportação -->
+    <section class="card preview-card">
+      <h2>3. Prévia Vertical (9:16) e Exportação</h2>
+      <div class="canvas-wrapper">
+        <canvas id="videoCanvas" width="720" height="1280"></canvas>
+      </div>
+      <div class="actions">
+        <button id="btnPreview" class="btn-secondary" disabled>▶ Visualizar Prévia</button>
+        <button id="btnExportar" class="btn-primary" disabled>⬇ Renderizar e Baixar Vídeo</button>
+      </div>
+      <p class="hint">Dica: Use Chrome ou Edge no computador para renderizar com melhor estabilidade.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
