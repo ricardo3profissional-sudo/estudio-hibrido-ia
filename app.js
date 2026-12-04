@@ -14,14 +14,14 @@ const els = {
   btnParar: document.getElementById("btnPararBtn"),
   statusRender: document.getElementById("statusRender"),
   vozSelect: document.getElementById("vozSelect"),
+  btnTestarVoz: document.getElementById("btnTestarVozBtn"),
   velocidadeRange: document.getElementById("velocidadeRange"),
   velocidadeValor: document.getElementById("velocidadeValor"),
   tomRange: document.getElementById("tomRange"),
   tomValor: document.getElementById("tomValor"),
   audioGeralInput: document.getElementById("audioGeralInput"),
   btnLimparAudioGeral: document.getElementById("btnLimparAudioGeral"),
-  statusAudioGeral: document.getElementById("statusAudioGeral"),
-  btnBaixarColab: document.getElementById("btnBaixarColabBtn")
+  statusAudioGeral: document.getElementById("statusAudioGeral")
 };
 
 const ctx = els.canvas ? els.canvas.getContext("2d") : null;
@@ -36,13 +36,13 @@ const state = {
   vozesPt: []
 };
 
-const particulas = Array.from({ length: 34 }, (_, i) => ({
+const particulas = Array.from({ length: 36 }, (_, i) => ({
   x: (i * 97) % 1080,
   y: (i * 173) % 1920,
   r: 1.5 + (i % 4) * 1.1,
   vx: ((i % 5) - 2) * 0.25,
   vy: -0.35 - (i % 4) * 0.18,
-  alpha: 0.12 + (i % 5) * 0.06
+  alpha: 0.14 + (i % 5) * 0.06
 }));
 
 function setStatus(el, msg, tipo = "") {
@@ -51,38 +51,49 @@ function setStatus(el, msg, tipo = "") {
   el.className = "status-msg" + (tipo ? ` ${tipo}` : "");
 }
 
+function pontuarVoz(voz) {
+  const nome = (voz.name || "").toLowerCase();
+  let pontos = 0;
+  if (/pt[-_]?br/i.test(voz.lang)) pontos += 50;
+  if (/natural|neural|online|google|microsoft|francisca|antonio|daniel|luciana|vitoria|camila/i.test(nome)) {
+    pontos += 30;
+  }
+  if (/espeak|festival|mbrola|compact/i.test(nome)) {
+    pontos -= 25;
+  }
+  return pontos;
+}
+
 function carregarVozes() {
   if (!("speechSynthesis" in window) || !els.vozSelect) return;
   const vozes = window.speechSynthesis.getVoices() || [];
-  const pt = vozes.filter((v) => /pt[-_]?BR/i.test(v.lang) || /portuguese/i.test(v.lang));
-  state.vozesPt = pt.length ? pt : vozes;
+  if (!vozes.length) return;
 
-  const valorAtual = els.vozSelect.value;
+  const pt = vozes.filter((v) => /pt/i.test(v.lang) || /portuguese/i.test(v.name));
+  const lista = (pt.length ? pt : vozes).sort((a, b) => pontuarVoz(b) - pontuarVoz(a));
+  state.vozesPt = lista;
+
+  const valorAnterior = els.vozSelect.value;
   els.vozSelect.innerHTML = "";
 
-  if (!state.vozesPt.length) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = "Voz padrão do navegador";
-    els.vozSelect.appendChild(opt);
-    return;
-  }
-
-  state.vozesPt.forEach((voz, idx) => {
+  lista.forEach((voz, idx) => {
     const opt = document.createElement("option");
     opt.value = String(idx);
     opt.textContent = `${voz.name} (${voz.lang})`;
     els.vozSelect.appendChild(opt);
   });
 
-  if (valorAtual) {
-    els.vozSelect.value = valorAtual;
+  if (valorAnterior && Number(valorAnterior) < lista.length) {
+    els.vozSelect.value = valorAnterior;
+  } else {
+    els.vozSelect.value = "0";
   }
 }
 
 if ("speechSynthesis" in window) {
   carregarVozes();
   window.speechSynthesis.onvoiceschanged = carregarVozes;
+  setTimeout(carregarVozes, 300);
 }
 
 if (els.velocidadeRange && els.velocidadeValor) {
@@ -97,6 +108,15 @@ if (els.tomRange && els.tomValor) {
   });
 }
 
+if (els.btnTestarVoz) {
+  els.btnTestarVoz.addEventListener("click", async () => {
+    const fraseTeste = "Quando você entra numa floresta escura, o perigo observa em silêncio.";
+    setStatus(els.statusAudioGeral, "Testando voz selecionada...", "");
+    await falarNarracao(fraseTeste);
+    setStatus(els.statusAudioGeral, "Teste de voz concluído.", "ok");
+  });
+}
+
 if (els.audioGeralInput) {
   els.audioGeralInput.addEventListener("change", (e) => {
     const file = e.target.files?.[0];
@@ -104,7 +124,7 @@ if (els.audioGeralInput) {
     if (state.audioGeralUrl) URL.revokeObjectURL(state.audioGeralUrl);
     state.audioGeralUrl = URL.createObjectURL(file);
     state.audioGeralNome = file.name;
-    setStatus(els.statusAudioGeral, `Áudio geral carregado: ${file.name}`, "ok");
+    setStatus(els.statusAudioGeral, `Áudio geral ativo: ${file.name}`, "ok");
   });
 }
 
@@ -114,7 +134,23 @@ if (els.btnLimparAudioGeral) {
     state.audioGeralUrl = null;
     state.audioGeralNome = "";
     if (els.audioGeralInput) els.audioGeralInput.value = "";
-    setStatus(els.statusAudioGeral, "Áudio geral removido. Usando locução por cena.");
+    setStatus(els.statusAudioGeral, "Áudio geral removido. Usando áudio por cena ou voz do navegador.");
+  });
+}
+
+function obterDuracaoAudio(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const audio = new Audio(url);
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => {
+      if (Number.isFinite(audio.duration) && audio.duration > 0) {
+        resolve(audio.duration * 1000);
+      } else {
+        resolve(null);
+      }
+    };
+    audio.onerror = () => resolve(null);
   });
 }
 
@@ -127,14 +163,22 @@ function normalizarCena(cena, index) {
     icone: cena.icone || "🎬",
     promptVisual: cena.promptVisual || "dark moody vertical scene, cinematic lighting, 9:16",
     mediaUrl: cena.mediaUrl || null,
-    mediaType: cena.mediaType || null, // "image" | "video" | null
+    mediaType: cena.mediaType || null,
     mediaNome: cena.mediaNome || "",
     imgEl: cena.imgEl || null,
     vidEl: cena.vidEl || null,
     audioUrl: cena.audioUrl || null,
     audioNome: cena.audioNome || "",
-    duracaoSeg: cena.duracaoSeg || 6
+    audioDuracaoMs: cena.audioDuracaoMs || null
   };
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function renderizarCenas() {
@@ -142,7 +186,7 @@ function renderizarCenas() {
   els.cenasContainer.innerHTML = "";
 
   if (!state.cenas.length) {
-    els.cenasContainer.innerHTML = `<p class="hint">Gere um roteiro ao lado para editar as cenas, enviar fotos ou encaixar clipes do Google Colab.</p>`;
+    els.cenasContainer.innerHTML = `<p class="hint">Gere um roteiro ao lado para editar as cenas, enviar imagens/vídeos ou anexar áudio por cena.</p>`;
     return;
   }
 
@@ -171,10 +215,12 @@ function renderizarCenas() {
       <small class="hint cena-media-status">${
         cena.mediaNome ? `Mídia ativa: ${escapeHtml(cena.mediaNome)}` : "Sem mídia (usa fundo animado + ícone)"
       }</small>
-      <label>Áudio de Voz da Cena (opcional .mp3/.wav/.m4a)</label>
-      <input type="file" class="cena-audio" accept="audio/*" />
+      <label>Áudio de Voz da Cena (.mp3, .wav, .ogg, .m4a)</label>
+      <input type="file" class="cena-audio" accept=".mp3,.wav,.ogg,.m4a,audio/*" />
       <small class="hint cena-audio-status">${
-        cena.audioNome ? `Áudio ativo: ${escapeHtml(cena.audioNome)}` : "Sem áudio externo (usa voz do navegador)"
+        cena.audioNome
+          ? `Áudio ativo: ${escapeHtml(cena.audioNome)}${cena.audioDuracaoMs ? ` (${(cena.audioDuracaoMs / 1000).toFixed(1)}s)` : ""}`
+          : "Sem áudio externo (usa voz do navegador)"
       }</small>
     `;
 
@@ -224,25 +270,20 @@ function renderizarCenas() {
       card.querySelector(".cena-media-status").textContent = `Mídia ativa: ${file.name}`;
     });
 
-    card.querySelector(".cena-audio").addEventListener("change", (e) => {
+    card.querySelector(".cena-audio").addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       if (cena.audioUrl) URL.revokeObjectURL(cena.audioUrl);
-      cena.audioUrl = URL.createObjectURL(file);
+      const url = URL.createObjectURL(file);
+      cena.audioUrl = url;
       cena.audioNome = file.name;
-      card.querySelector(".cena-audio-status").textContent = `Áudio ativo: ${file.name}`;
+      cena.audioDuracaoMs = await obterDuracaoAudio(url);
+      card.querySelector(".cena-audio-status").textContent =
+        `Áudio ativo: ${file.name}${cena.audioDuracaoMs ? ` (${(cena.audioDuracaoMs / 1000).toFixed(1)}s)` : ""}`;
     });
 
     els.cenasContainer.appendChild(card);
   });
-}
-
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 async function gerarRoteiro() {
@@ -280,7 +321,7 @@ async function gerarRoteiro() {
     renderizarCenas();
     setStatus(
       els.statusGeracao,
-      `Roteiro pronto com ${state.cenas.length} cenas! Agora você pode anexar imagens/vídeos ou clicar em Visualizar Prévia.`,
+      `Roteiro pronto com ${state.cenas.length} cenas! Agora você pode anexar mídias/áudios ou visualizar a prévia.`,
       "ok"
     );
   } catch (err) {
@@ -324,7 +365,6 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
   ctx.save();
   ctx.translate(shakeX, shakeY);
 
-  // Fundo base
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   if (cena.tipo === "CINEMA") {
     grad.addColorStop(0, "#090b10");
@@ -338,7 +378,6 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
   ctx.fillStyle = grad;
   ctx.fillRect(-15, -15, w + 30, h + 30);
 
-  // Mídia anexada (imagem ou vídeo) com movimento Ken Burns
   let usouMidia = false;
   if (cena.mediaType === "image" && cena.imgEl && cena.imgEl.complete) {
     const scale = 1.04 + progressoCena * 0.1;
@@ -349,9 +388,7 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
     const ratio = Math.max(w / iw, h / ih) * scale;
     const dw = iw * ratio;
     const dh = ih * ratio;
-    const dx = (w - dw) / 2 + panX;
-    const dy = (h - dh) / 2 + panY;
-    ctx.drawImage(cena.imgEl, dx, dy, dw, dh);
+    ctx.drawImage(cena.imgEl, (w - dw) / 2 + panX, (h - dh) / 2 + panY, dw, dh);
     usouMidia = true;
   } else if (cena.mediaType === "video" && cena.vidEl && cena.vidEl.readyState >= 2) {
     const scale = 1.02 + Math.sin(progressoCena * Math.PI) * 0.04;
@@ -364,14 +401,12 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
     usouMidia = true;
   }
 
-  // Vinheta escura para leitura e clima sombrio
   const vinheta = ctx.createRadialGradient(w / 2, h * 0.45, w * 0.15, w / 2, h * 0.5, w * 0.85);
   vinheta.addColorStop(0, usouMidia ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.03)");
   vinheta.addColorStop(1, usouMidia ? "rgba(0,0,0,0.78)" : "rgba(0,0,0,0.72)");
   ctx.fillStyle = vinheta;
   ctx.fillRect(0, 0, w, h);
 
-  // Partículas animadas subindo/flutuando
   for (const p of particulas) {
     p.x += p.vx;
     p.y += p.vy;
@@ -381,13 +416,10 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
 
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    ctx.fillStyle = tensao
-      ? `rgba(239, 68, 68, ${p.alpha})`
-      : `rgba(250, 204, 21, ${p.alpha})`;
+    ctx.fillStyle = tensao ? `rgba(239, 68, 68, ${p.alpha})` : `rgba(250, 204, 21, ${p.alpha})`;
     ctx.fill();
   }
 
-  // Ícone animado quando não há mídia
   if (!usouMidia) {
     const pulse = 1 + Math.sin(tempoMs * 0.005) * 0.09;
     const floatY = Math.cos(tempoMs * 0.003) * 14;
@@ -401,7 +433,6 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
     ctx.restore();
   }
 
-  // Badge superior animado
   const badgeSlide = Math.min(1, progressoCena * 5);
   const badgeY = 170 - (1 - badgeSlide) * 40;
   ctx.font = "bold 36px sans-serif";
@@ -419,7 +450,6 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
   ctx.fillStyle = tensao ? "#ffffff" : "#090b10";
   ctx.fillText(textoBadge, w / 2, badgeY);
 
-  // Legenda inferior com destaque progressivo
   ctx.fillStyle = "rgba(5, 7, 12, 0.78)";
   ctx.beginPath();
   ctx.roundRect(64, h - 540, w - 128, 340, 28);
@@ -437,7 +467,6 @@ function desenharFrameCena(cena, progressoCena, progressoTotal, tempoMs) {
     ctx.fillText(linha, w / 2, h - 495 + idxLinha * linhaAltura);
   });
 
-  // Barra de progresso inferior
   const barraY = h - 90;
   ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
   ctx.fillRect(64, barraY, w - 128, 14);
@@ -463,8 +492,8 @@ function falarNarracao(texto) {
     } else {
       utter.lang = "pt-BR";
     }
-    utter.rate = Number(els.velocidadeRange?.value || 1.02);
-    utter.pitch = Number(els.tomRange?.value || 0.92);
+    utter.rate = Number(els.velocidadeRange?.value || 0.95);
+    utter.pitch = Number(els.tomRange?.value || 0.88);
 
     let finalizado = false;
     const concluir = () => {
@@ -474,24 +503,25 @@ function falarNarracao(texto) {
       }
     };
 
-    utter.onend = concluir;
-    utter.onerror = concluir;
-
-    // Fallback de segurança caso o navegador trave o evento onend
-    const estimativaMs = Math.max(2500, texto.split(/\s+/).length * 360);
+    const palavras = texto.trim().split(/\s+/).length;
+    const rateAtual = Math.max(0.5, utter.rate);
+    const estimativaMs = Math.max(2600, (palavras * 390) / rateAtual + 1200);
     const timerSeguranca = setTimeout(concluir, estimativaMs + 2500);
 
-    const originalEnd = utter.onend;
     utter.onend = () => {
       clearTimeout(timerSeguranca);
-      originalEnd();
+      concluir();
+    };
+    utter.onerror = () => {
+      clearTimeout(timerSeguranca);
+      concluir();
     };
 
     window.speechSynthesis.speak(utter);
   });
 }
 
-function tocarAudioArquivo(url) {
+function tocarAudioArquivo(url, audioCtxDestino = null) {
   return new Promise((resolve) => {
     if (!url) {
       resolve(false);
@@ -505,9 +535,20 @@ function tocarAudioArquivo(url) {
         resolve(ok);
       }
     };
+
+    if (audioCtxDestino) {
+      try {
+        const source = audioCtxDestino.ctx.createMediaElementSource(audio);
+        source.connect(audioCtxDestino.dest);
+        source.connect(audioCtxDestino.ctx.destination);
+      } catch {
+        // segue reproduzindo mesmo sem conectar ao stream de gravação
+      }
+    }
+
     audio.onended = () => fim(true);
     audio.onerror = () => fim(false);
-    audio.play().then(() => {}).catch(() => fim(false));
+    audio.play().catch(() => fim(false));
   });
 }
 
@@ -525,14 +566,26 @@ async function reproduzirSequencia({ exportar = false } = {}) {
   if (els.btnParar) els.btnParar.disabled = false;
 
   let recorder = null;
+  let audioCtxBundle = null;
   const chunks = [];
 
   if (exportar && typeof MediaRecorder !== "undefined" && els.canvas.captureStream) {
     try {
-      const stream = els.canvas.captureStream(30);
-      const mimeTypes = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+      const canvasStream = els.canvas.captureStream(30);
+      const tracks = [...canvasStream.getVideoTracks()];
+
+      if (typeof AudioContext !== "undefined" || typeof webkitAudioContext !== "undefined") {
+        const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+        const aCtx = new AudioCtxClass();
+        const dest = aCtx.createMediaStreamDestination();
+        audioCtxBundle = { ctx: aCtx, dest };
+        tracks.push(...dest.stream.getAudioTracks());
+      }
+
+      const combinedStream = new MediaStream(tracks);
+      const mimeTypes = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
       const mimeType = mimeTypes.find((m) => MediaRecorder.isTypeSupported(m)) || "";
-      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorder = mimeType ? new MediaRecorder(combinedStream, { mimeType }) : new MediaRecorder(combinedStream);
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunks.push(e.data);
       };
@@ -548,6 +601,15 @@ async function reproduzirSequencia({ exportar = false } = {}) {
   let audioGeralEl = null;
   if (state.audioGeralUrl) {
     audioGeralEl = new Audio(state.audioGeralUrl);
+    if (audioCtxBundle) {
+      try {
+        const srcGeral = audioCtxBundle.ctx.createMediaElementSource(audioGeralEl);
+        srcGeral.connect(audioCtxBundle.dest);
+        srcGeral.connect(audioCtxBundle.ctx.destination);
+      } catch {
+        // ignora erro de conexão
+      }
+    }
     audioGeralEl.play().catch(() => {});
   }
 
@@ -562,13 +624,15 @@ async function reproduzirSequencia({ exportar = false } = {}) {
     }
 
     const palavras = String(cena.narracao || "").trim().split(/\s+/).filter(Boolean).length;
-    const duracaoCenaMs = Math.max(3200, Math.min(9500, palavras * 340 + 1200));
+    const vel = Number(els.velocidadeRange?.value || 0.95);
+    const duracaoEstimada = Math.max(3400, Math.min(11000, ((palavras * 390) / Math.max(0.5, vel)) + 1000));
+    const duracaoCenaMs = cena.audioUrl && cena.audioDuracaoMs ? Math.max(2500, cena.audioDuracaoMs) : duracaoEstimada;
     const inicioCena = performance.now();
 
     let promessaAudio = Promise.resolve();
     if (!audioGeralEl) {
       if (cena.audioUrl) {
-        promessaAudio = tocarAudioArquivo(cena.audioUrl).then((tocou) => {
+        promessaAudio = tocarAudioArquivo(cena.audioUrl, audioCtxBundle).then((tocou) => {
           if (!tocou && !exportar) return falarNarracao(cena.narracao);
         });
       } else if (!exportar) {
@@ -604,6 +668,9 @@ async function reproduzirSequencia({ exportar = false } = {}) {
   }
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
+  }
+  if (audioCtxBundle?.ctx && audioCtxBundle.ctx.state !== "closed") {
+    audioCtxBundle.ctx.close().catch(() => {});
   }
 
   if (recorder && recorder.state !== "inactive") {
@@ -663,7 +730,6 @@ if (els.btnParar) {
   });
 }
 
-// Desenho inicial na tela
 desenharFrameCena(
   normalizarCena(
     {
